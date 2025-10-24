@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Automático — Somatórios</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {font-family: Inter, sans-serif; background:#f5f7fb; margin:0; padding:20px; color:#222;}
+  .container {max-width:900px; margin:0 auto;}
+  h1{text-align:center;}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px;}
+  .kpi{background:#fff;padding:16px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,0.05);text-align:center;}
+  .kpi h4{margin:0;font-size:13px;color:#555;}
+  .kpi p{margin:6px 0 0;font-size:20px;font-weight:700;}
+  .card{background:#fff;padding:14px;border-radius:10px;margin-top:20px;box-shadow:0 2px 5px rgba(0,0,0,0.05);}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Dashboard Automático — Somatórios</h1>
+
+  <div class="kpi-grid">
+    <div class="kpi"><h4>Distância</h4><p id="kpi-distancia">—</p></div>
+    <div class="kpi"><h4>Valor Fechado</h4><p id="kpi-valor-fechado">—</p></div>
+    <div class="kpi"><h4>Valor Gasto</h4><p id="kpi-valor-gasto">—</p></div>
+    <div class="kpi"><h4>Valor Comissão</h4><p id="kpi-valor-comissao">—</p></div>
+    <div class="kpi"><h4>Valor Líquido Minas Perfuração</h4><p id="kpi-valor-liquido">—</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Gráfico das Somatórias</h3>
+    <canvas id="chart" height="120"></canvas>
+  </div>
+</div>
+
+<script>
+const SHEET_ID = "1AVMWh05gQvTV8VxlDe2NC3_BcgUmzCz03ZgLOR2rc"; // ID da planilha
+const SHEET_NAME = "Planilha1"; // nome da aba
+const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+let chartInstance = null;
+
+// Função para atualizar dashboard
+async function loadDashboard(){
+  try{
+    const res = await fetch(GVIZ_URL);
+    const text = await res.text();
+    const json = JSON.parse(text.replace(/^.*setResponse\(|\);$/g, ''));
+    const rows = json.table.rows;
+
+    if(rows.length < 3){ alert("A planilha não possui linha 3!"); return; }
+
+    const line3 = rows[2].c;
+    const start = 14, end = 18; // colunas O(14) a S(18)
+    const values = line3.slice(start,end+1).map(c => c && c.v ? c.v : 0);
+    const headers = ["Distância","Valor Fechado","Valor Gasto","Valor Comissão","Valor Líquido Minas Perfuração"];
+
+    // Atualizar KPIs
+    document.getElementById("kpi-distancia").textContent = values[0].toLocaleString ? values[0].toLocaleString() + " km" : values[0];
+    document.getElementById("kpi-valor-fechado").textContent = values[1].toLocaleString ? "R$ " + values[1].toLocaleString() : values[1];
+    document.getElementById("kpi-valor-gasto").textContent = values[2].toLocaleString ? "R$ " + values[2].toLocaleString() : values[2];
+    document.getElementById("kpi-valor-comissao").textContent = values[3].toLocaleString ? "R$ " + values[3].toLocaleString() : values[3];
+    document.getElementById("kpi-valor-liquido").textContent = values[4].toLocaleString ? "R$ " + values[4].toLocaleString() : values[4];
+
+    // Gráfico
+    const ctx = document.getElementById("chart").getContext("2d");
+    if(chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(ctx,{
+      type:"bar",
+      data:{labels:headers, datasets:[{label:"Somatórios", data:values, backgroundColor:["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6"]}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+    });
+
+  }catch(err){
+    console.error(err);
+    alert("Erro ao carregar a planilha: " + err);
+  }
+}
+
+// Atualiza a cada 30 segundos automaticamente
+loadDashboard();
+setInterval(loadDashboard, 30000);
+</script>
+</body>
+</html>
